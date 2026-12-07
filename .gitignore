@@ -1,0 +1,23 @@
+# Build artifacts
+build/
+*.apk
+*.idsig
+*.dex
+*.class
+
+# Signing keystores (NEVER commit private keys)
+*.jks
+*.keystore
+
+# Large third-party binaries (fetched via ./scripts/fetch_deps.sh)
+app/libs/*.jar
+app/jniLibs/**/*.so
+app/assets/*.onnx
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+local.properties

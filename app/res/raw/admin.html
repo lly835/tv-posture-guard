@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>电视 AI 坐姿守护 · 控制台</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --card2: #273549; --border: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --blue: #3b82f6; --green: #10b981;
+    --orange: #f59e0b; --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    background: var(--bg); color: var(--text); padding: 16px 14px 48px;
+    max-width: 720px; margin: 0 auto; line-height: 1.5;
+  }
+  h1 { font-size: 20px; font-weight: 700; }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-top: 14px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
+  .tile { background: var(--card2); padding: 9px 11px; border-radius: 9px; color: var(--muted); }
+  .tile b { color: var(--text); }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+  .pill.ok { background: rgba(16,185,129,0.2); color: #34d399; }
+  .pill.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+  .pill.err { background: rgba(239,68,68,0.2); color: #f87171; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    border: none; border-radius: 10px; padding: 9px 13px; font-size: 13px;
+    font-weight: 600; cursor: pointer; color: #fff; background: var(--blue);
+  }
+  button.ok { background: #059669; }
+  button.warn { background: #d97706; }
+  button.danger { background: #dc2626; }
+  button.sec { background: var(--card2); border: 1px solid var(--border); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type="number"] {
+    width: 100%; padding: 9px 11px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .preview-box {
+    background: #060913; border: 1px solid var(--border); border-radius: 12px;
+    min-height: 190px; display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .preview-box img { max-width: 100%; max-height: 380px; display: block; }
+  .log-box {
+    background: #090e1a; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; font-family: ui-monospace, monospace; font-size: 11px;
+    color: #cbd5e1; max-height: 210px; overflow-y: auto; white-space: pre-wrap;
+  }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1d4ed8; color: #fff; padding: 9px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+  <h1>🪑 电视 AI 坐姿守护</h1>
+  <div class="sub" id="deviceInfo">100% 电视本机离线运行 · USB 直连 UVC + YOLOv8n-Pose ONNX</div>
+
+  <!-- 状态总览 -->
+  <div class="card">
+    <div class="card-title">
+      <span>实时监测状态</span>
+      <span id="posturePill" class="pill ok">待机</span>
+    </div>
+    <div class="grid">
+      <div class="tile">本机 AI 模型：<span id="modelPill" class="pill">-</span></div>
+      <div class="tile">悬浮黑屏权限：<span id="overlayPill" class="pill">-</span></div>
+      <div class="tile" style="grid-column:span 2;">USB 摄像头：<b id="camStatus">-</b></div>
+    </div>
+    <div class="btn-row">
+      <button class="warn" onclick="tvAction('warn')">测试顶部提醒</button>
+      <button class="danger" onclick="tvAction('pause')">测试黑屏暂停</button>
+      <button class="ok" onclick="tvAction('resume')">测试坐直续播</button>
+      <button class="sec" onclick="runBench()">本机算力压测</button>
+    </div>
+  </div>
+
+  <!-- 实时骨骼预览 -->
+  <div class="card">
+    <div class="card-title">
+      <span>实时 AI 骨骼与近距红线预览</span>
+      <span id="inferInfo" style="font-size:12px;color:var(--muted);">暂无画面</span>
+    </div>
+    <div class="preview-box">
+      <img id="previewImg" style="display:none;" alt="实时预览" />
+      <div id="previewEmpty" style="color:var(--muted);font-size:13px;">插入 USB 摄像头后自动显示，也可下方传图测试</div>
+    </div>
+    <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+      <input type="file" id="imgInput" accept="image/*" style="font-size:13px;color:var(--muted);" />
+      <label style="font-size:13px;display:flex;align-items:center;gap:5px;">
+        <input type="checkbox" id="chkTriggerTv" /> 联动电视黑屏
+      </label>
+      <button onclick="uploadTest()">📷 上传照片测试</button>
+    </div>
+  </div>
+
+  <!-- 最近一次黑屏抓拍 -->
+  <div class="card" id="blackoutCard" style="display:none;">
+    <div class="card-title">
+      <span>📸 最近一次触发黑屏抓拍</span>
+      <span id="blackoutMeta" style="font-size:12px;color:var(--muted);">-</span>
+    </div>
+    <div class="preview-box">
+      <img id="blackoutImg" alt="黑屏抓拍" />
+    </div>
+  </div>
+
+  <!-- 参数配置 -->
+  <div class="card">
+    <div class="card-title">
+      <span>⚙️ 坐姿与近距判定参数</span>
+      <button onclick="saveConfig()">保存并生效</button>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>总开关</label>
+        <label style="color:var(--text);font-size:14px;"><input type="checkbox" id="cfgEnabled" /> 启用实时坐姿监测</label>
+      </div>
+      <div class="field">
+        <label>抓帧间隔（毫秒，默认 3000）</label>
+        <input type="number" step="500" min="1500" max="10000" id="cfgInterval" />
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>异常多少秒弹提醒</label><input type="number" step="0.5" id="cfgWarnSec" /></div>
+      <div class="field"><label>持续多少秒黑屏暂停</label><input type="number" step="0.5" id="cfgPauseSec" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>坐直多少秒自动续播</label><input type="number" step="0.5" id="cfgResumeSec" /></div>
+      <div class="field"><label>躯干倾斜阈值（度，默认 32）</label><input type="number" step="1" id="cfgTorsoDeg" /></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>离电视太近监测</label>
+        <label style="color:var(--text);font-size:14px;"><input type="checkbox" id="cfgTooCloseEnabled" /> 启用近距红线黑屏暂停</label>
+      </div>
+      <div class="field">
+        <label>近距红线 Y（0~1，越大越近，默认 0.85）</label>
+        <input type="number" step="0.02" min="0.40" max="0.98" id="cfgTooCloseY" />
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>未检测到人监测</label>
+        <label style="color:var(--text);font-size:14px;"><input type="checkbox" id="cfgPauseOnNobody" /> 未检测到人也自动黑屏暂停</label>
+      </div>
+      <div class="field">
+        <label>无人持续多少秒黑屏（默认 5）</label>
+        <input type="number" step="0.5" min="1" max="60" id="cfgNobodySec" />
+      </div>
+    </div>
+    <div class="field">
+      <label>监测区域 ROI（0~1 比例：左 / 上 / 右 / 下）</label>
+      <div class="row4">
+        <input type="number" step="0.05" min="0" max="1" id="roiX1" />
+        <input type="number" step="0.05" min="0" max="1" id="roiY1" />
+        <input type="number" step="0.05" min="0" max="1" id="roiX2" />
+        <input type="number" step="0.05" min="0" max="1" id="roiY2" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 运行日志 -->
+  <div class="card">
+    <div class="card-title"><span>📋 运行日志</span></div>
+    <div class="log-box" id="logBox">加载中...</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+let cfgLoaded = false;
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.style.display = 'none', 2600);
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    document.getElementById('deviceInfo').textContent = `${d.device} · 本机离线 AI (:${d.port})`;
+
+    const ai = d.ai || {};
+    const mPill = document.getElementById('modelPill');
+    mPill.textContent = ai.modelLoaded ? `已就绪 (${ai.loadTimeMs}ms)` : (ai.modelError || '待加载');
+    mPill.className = 'pill ' + (ai.modelLoaded ? 'ok' : 'warn');
+
+    const oPill = document.getElementById('overlayPill');
+    oPill.textContent = d.overlayGranted ? '已授权' : '未授权';
+    oPill.className = 'pill ' + (d.overlayGranted ? 'ok' : 'err');
+
+    const pPill = document.getElementById('posturePill');
+    const map = { idle:['待机','ok'], good:['坐姿端正','ok'], warning:['提醒中','warn'], paused:['黑屏暂停中','err'] };
+    const [txt, cls] = map[ai.postureState] || [ai.postureState || '待机', 'ok'];
+    pPill.textContent = txt;
+    pPill.className = 'pill ' + cls;
+
+    const cam = d.camera || {};
+    document.getElementById('camStatus').textContent = cam.statusText || '-';
+
+    if (ai.lastResult) {
+      document.getElementById('inferInfo').textContent =
+        `${ai.lastResult.timestamp} · ${ai.lastResult.infer_ms}ms · ${ai.lastResult.summary}`;
+    }
+    if (ai.hasPreview) {
+      const img = document.getElementById('previewImg');
+      img.src = '/api/preview.jpg?t=' + Date.now();
+      img.style.display = 'block';
+      document.getElementById('previewEmpty').style.display = 'none';
+    }
+    if (ai.hasBlackoutSnapshot) {
+      document.getElementById('blackoutCard').style.display = 'block';
+      document.getElementById('blackoutMeta').textContent = `${ai.lastBlackoutTime} · ${ai.lastBlackoutSummary}`;
+      document.getElementById('blackoutImg').src = '/api/last_blackout.jpg?t=' + Date.now();
+    }
+
+    document.getElementById('logBox').textContent = (d.logs || []).join('\n') || '暂无日志';
+
+    if (!cfgLoaded && d.config) {
+      cfgLoaded = true;
+      const c = d.config;
+      document.getElementById('cfgEnabled').checked = !!c.enabled;
+      document.getElementById('cfgInterval').value = c.captureIntervalMs ?? 3000;
+      document.getElementById('cfgWarnSec').value = c.warnAfterSec ?? 2.0;
+      document.getElementById('cfgPauseSec').value = c.pauseAfterSec ?? 5.0;
+      document.getElementById('cfgResumeSec').value = c.resumeAfterSec ?? 1.5;
+      document.getElementById('cfgTorsoDeg').value = c.torsoMaxDeg ?? 32.0;
+      document.getElementById('cfgTooCloseEnabled').checked = c.tooCloseEnabled !== false;
+      document.getElementById('cfgTooCloseY').value = c.tooCloseY ?? 0.85;
+      document.getElementById('cfgPauseOnNobody').checked = c.pauseOnNobody !== false;
+      document.getElementById('cfgNobodySec').value = c.nobodyPauseAfterSec ?? 5.0;
+      document.getElementById('roiX1').value = (c.roi && c.roi.x1) ?? 0.05;
+      document.getElementById('roiY1').value = (c.roi && c.roi.y1) ?? 0.05;
+      document.getElementById('roiX2').value = (c.roi && c.roi.x2) ?? 0.95;
+      document.getElementById('roiY2').value = (c.roi && c.roi.y2) ?? 0.95;
+    }
+  } catch (e) {}
+}
+
+async function saveConfig() {
+  const payload = {
+    enabled: document.getElementById('cfgEnabled').checked,
+    captureIntervalMs: parseInt(document.getElementById('cfgInterval').value, 10) || 3000,
+    warnAfterSec: parseFloat(document.getElementById('cfgWarnSec').value) || 2.0,
+    pauseAfterSec: parseFloat(document.getElementById('cfgPauseSec').value) || 5.0,
+    resumeAfterSec: parseFloat(document.getElementById('cfgResumeSec').value) || 1.5,
+    torsoMaxDeg: parseFloat(document.getElementById('cfgTorsoDeg').value) || 32.0,
+    tooCloseEnabled: document.getElementById('cfgTooCloseEnabled').checked,
+    tooCloseY: parseFloat(document.getElementById('cfgTooCloseY').value) || 0.85,
+    pauseOnNobody: document.getElementById('cfgPauseOnNobody').checked,
+    nobodyPauseAfterSec: parseFloat(document.getElementById('cfgNobodySec').value) || 5.0,
+    roi: {
+      x1: parseFloat(document.getElementById('roiX1').value) || 0,
+      y1: parseFloat(document.getElementById('roiY1').value) || 0,
+      x2: parseFloat(document.getElementById('roiX2').value) || 1,
+      y2: parseFloat(document.getElementById('roiY2').value) || 1,
+    }
+  };
+  const r = await fetch('/api/config', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  toast(d.ok ? '配置已保存并生效' : '保存失败');
+  refresh();
+}
+
+async function tvAction(action) {
+  const r = await fetch('/api/posture/' + action, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+  });
+  const d = await r.json();
+  toast(d.message || (d.ok ? '已执行' : '失败'));
+  refresh();
+}
+
+async function runBench() {
+  toast('正在电视 CPU 上运行 5 帧基准测试...');
+  const r = await fetch('/api/posture/benchmark', { method: 'POST' });
+  const d = await r.json();
+  toast(d.message || '压测完成');
+  refresh();
+}
+
+async function uploadTest() {
+  const f = document.getElementById('imgInput').files[0];
+  if (!f) { toast('请先选择一张图片'); return; }
+  const trigger = document.getElementById('chkTriggerTv').checked ? '1' : '0';
+  toast('正在电视本机推理中...');
+  const buf = await f.arrayBuffer();
+  const r = await fetch('/api/posture/analyze?trigger_tv=' + trigger, {
+    method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: buf
+  });
+  const d = await r.json();
+  toast(d.ok ? `${d.result.summary} (${d.result.infer_ms}ms)` : ('失败: ' + d.error));
+  refresh();
+}
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

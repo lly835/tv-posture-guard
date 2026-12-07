@@ -1,0 +1,41 @@
+name: Build Android TV APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK & Build-Tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;25.2.9519653"
+
+      - name: Fetch ONNX Runtime Android
+        run: ./scripts/fetch_deps.sh
+
+      - name: Create placeholder model for CI compilation check
+        run: |
+          if [ ! -f app/assets/yolov8n-pose.onnx ]; then
+            mkdir -p app/assets
+            echo "placeholder-for-ci-compile-check" > app/assets/yolov8n-pose.onnx
+          fi
+
+      - name: Build native libuvcgrab.so and APK
+        run: ./scripts/build.sh

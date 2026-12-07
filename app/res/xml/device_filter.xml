@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UVC Video Class (14) devices -->
+    <usb-device class="14" />
+    <!-- Explicitly match GENERAL - UVC (0x4A54:0x5231) -->
+    <usb-device vendor-id="19028" product-id="21041" />
+</resources>
