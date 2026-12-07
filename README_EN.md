@@ -32,6 +32,14 @@
 
 ## Quick Start
 
+### Option A: One-Prompt Setup with an AI Coding Agent
+
+Enable ADB debugging on your Android TV, then paste this into Claude Code / Cursor / Codex / Antigravity:
+
+> Deploy `https://github.com/lly835/tv-posture-guard` to my Android TV at `<TV_LAN_IP>`: (1) run `adb connect <TV_LAN_IP>:5555` and check `ro.build.version.release` (>= 7.0) and `ro.product.cpu.abi`; (2) clone the repo, run `./scripts/fetch_deps.sh` (set `INCLUDE_ARM64=1` if `arm64-v8a`), and prepare `app/assets/yolov8n-pose.onnx` (320×320); (3) build via `./scripts/build.sh` and install via `./scripts/install.sh <TV_LAN_IP>` (NEVER enable `AccessibilityService` or `deviceidle` whitelist so STR fast boot stays intact); (4) run `POST http://<TV_LAN_IP>:8899/api/posture/benchmark` and a 3-second blackout test, then `adb disconnect` and report results.
+
+### Option B: Manual Build & Install
+
 ```bash
 # 1. Download ONNX Runtime Android libs
 ./scripts/fetch_deps.sh

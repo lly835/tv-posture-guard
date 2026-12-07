@@ -84,10 +84,18 @@ flowchart LR
 
 ## ⚡ 快速开始
 
-### 1. 环境准备（源码编译）
+> 💡 **买摄像头前先做 3 分钟自检**：无需摄像头即可先装 APK 测试你的电视能否开 ADB、能否弹出悬浮黑屏、以及本机 CPU 算力是否够用，详见 [安装与自检指南](docs/INSTALLATION.md#一买摄像头前3-分钟电视兼容性自检无需摄像头也能测)。
 
-- macOS / Linux（需安装 JDK 11+、Android SDK `build-tools` 与 `platforms/android-30+`、Android NDK 21+、`adb`）
-- 电视开启 **开发者选项 → USB 调试 / 网络调试**
+### 🤖 方式 A：一句话让 AI Agent 自动帮你安装（推荐）
+
+如果你使用 **Claude Code / Cursor / Codex / Antigravity** 等编程 AI Agent，只需在电视开启 ADB 调试，然后把下面这段话直接发给 AI Agent：
+
+> 请帮我把 `https://github.com/lly835/tv-posture-guard` 部署到我家的安卓智能电视上（电视局域网 IP 为 `<替换成你的电视IP>`）。具体步骤：1）先用 `adb connect <电视IP>:5555` 检查连接，读取 `ro.build.version.release` 和 `ro.product.cpu.abi` 确认 Android 版本（需 ≥ 7.0）和 CPU 架构；2）拉取仓库，按电视架构运行 `./scripts/fetch_deps.sh`（若为 `arm64-v8a` 则加 `INCLUDE_ARM64=1`），准备好 `app/assets/yolov8n-pose.onnx`（320×320）；3）运行 `./scripts/build.sh` 编译并用 `./scripts/install.sh <电视IP>` 安装、授予悬浮窗权限并启动主界面（**严禁**开启无障碍服务或加入 `deviceidle` 白名单，保护 STR 秒开）；4）安装后调用 `POST http://<电视IP>:8899/api/posture/benchmark` 压测本机推理耗时，再测一次 3 秒黑屏遮罩并自动恢复，最后 `adb disconnect` 并汇报结果。
+
+### 🛠️ 方式 B：手动下载预编译 APK 或源码编译
+
+- **直接安装（32 位 `armeabi-v7a` 电视）**：前往本仓库 [Releases](https://github.com/lly835/tv-posture-guard/releases) 下载 `tv-posture-guard.apk`，放到 `build/` 目录后执行 `./scripts/install.sh <电视IP>`。
+- **从源码编译**（macOS / Linux，需 JDK 11+、Android SDK + NDK、`adb`）：
 
 ### 2. 下载模型与 ONNX Runtime 依赖
 
@@ -163,6 +171,9 @@ tv-posture-guard/
 ---
 
 ## ❓ 常见问题（FAQ）
+
+**Q：所有安卓电视都能黑屏并暂停视频吗？**  
+A：**绝大多数支持 ADB / 悬浮窗（`SYSTEM_ALERT_WINDOW`）的 Android TV 7.0+ 电视和盒子**都能正常弹出全屏卡通黑屏遮罩；至于视频暂停，遵守安卓标准音频焦点/媒体键协议的播放器会**真正定格暂停**，对于忽略音频焦点的第三方 TV 播放器，本项目会在 350ms 后**自动静音背景音**并在坐直恢复时立刻取消静音（详见 [docs/INSTALLATION.md](docs/INSTALLATION.md#二黑屏遮罩与暂停视频--静音的真实兼容性说明)）。
 
 **Q：会拖慢电视播 4K 动画片吗？**  
 A：不会。推理线程设为 `THREAD_PRIORITY_BACKGROUND` 且限制 `intraOpThreads=2`，每 3 秒仅计算一帧（约 345ms），实测雷鸟 MT5879 电视播放 4K 片源全程流畅、内存约 57MB PSS。
