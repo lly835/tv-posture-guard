@@ -43,7 +43,7 @@ import ai.onnxruntime.OrtSession;
  */
 public class LocalPostureEngine {
     private static final int INPUT_SIZE = 320;
-    private static final String MODEL_ASSET = "yolov8n-pose.onnx";
+    private static final String MODEL_ASSET = "yolo11n-pose.onnx";
 
     // COCO 17 keypoint indices
     private static final int NOSE = 0;
@@ -143,7 +143,7 @@ public class LocalPostureEngine {
             loadTimeMs = System.currentTimeMillis() - t0;
             modelLoaded = true;
             modelError = "";
-            PostureConfigStore.getInstance(appContext).addLog("电视本机 YOLOv8n-Pose 模型加载成功 (" + loadTimeMs + "ms)");
+            PostureConfigStore.getInstance(appContext).addLog("电视本机 YOLO11n-Pose 模型加载成功 (" + loadTimeMs + "ms)");
             return true;
         } catch (Throwable t) {
             modelLoaded = false;
@@ -175,6 +175,8 @@ public class LocalPostureEngine {
     }
 
     private File ensureModelExtracted() throws Exception {
+        File oldV8 = new File(appContext.getFilesDir(), "yolov8n-pose.onnx");
+        if (oldV8.exists()) oldV8.delete();
         File outFile = new File(appContext.getFilesDir(), MODEL_ASSET);
         if (outFile.exists() && outFile.length() > 1024 * 1024) {
             return outFile;
@@ -334,6 +336,39 @@ public class LocalPostureEngine {
             cands.add(d);
         }
         return nms(cands, 0.45f);
+    }
+
+    private List<Detection> detectInCropLocked(
+            Bitmap fullImg, int cx1, int cy1, int cx2, int cy2, float confThresh, double[] inferMs) throws Exception {
+        int wImg = fullImg.getWidth();
+        int hImg = fullImg.getHeight();
+        int cw = cx2 - cx1;
+        int ch = cy2 - cy1;
+        if (cw < 48 || ch < 48) return Collections.emptyList();
+        Bitmap sub = Bitmap.createBitmap(fullImg, cx1, cy1, cw, ch);
+        List<Detection> dets;
+        try {
+            dets = detectPeopleLocked(sub, confThresh, inferMs);
+        } finally {
+            sub.recycle();
+        }
+        List<Detection> out = new ArrayList<>();
+        for (Detection p : dets) {
+            Detection m = new Detection();
+            m.conf = p.conf;
+            m.x1 = clamp(cx1 + p.x1, 0, wImg - 1);
+            m.y1 = clamp(cy1 + p.y1, 0, hImg - 1);
+            m.x2 = clamp(cx1 + p.x2, 0, wImg - 1);
+            m.y2 = clamp(cy1 + p.y2, 0, hImg - 1);
+            m.kpts = new float[17][3];
+            for (int k = 0; k < 17; k++) {
+                m.kpts[k][0] = cx1 + p.kpts[k][0];
+                m.kpts[k][1] = cy1 + p.kpts[k][1];
+                m.kpts[k][2] = p.kpts[k][2];
+            }
+            out.add(m);
+        }
+        return out;
     }
 
     /**
@@ -561,15 +596,26 @@ public class LocalPostureEngine {
         float ry1 = hImg * store.getRoiY1();
         float rx2 = wImg * store.getRoiX2();
         float ry2 = hImg * store.getRoiY2();
+        int irx1 = Math.max(0, Math.min(wImg - 1, Math.round(rx1)));
+        int iry1 = Math.max(0, Math.min(hImg - 1, Math.round(ry1)));
+        int irx2 = Math.max(irx1 + 1, Math.min(wImg, Math.round(rx2)));
+        int iry2 = Math.max(iry1 + 1, Math.min(hImg, Math.round(ry2)));
+        boolean cropPass1ToRoi = ((irx2 - irx1) < wImg * 0.88f || (iry2 - iry1) < hImg * 0.88f);
 
         double[] inferMs = new double[]{0.0};
 
-        // Pass 1: 0-deg on raw frame
-        List<Detection> people = new ArrayList<>(detectPeopleLocked(src, confThresh, inferMs));
+        // Pass 1: 0-deg directly on ROI crop (auto-zooms on wide-angle lenses like Hikvision DS-E12)
+        List<Detection> people = new ArrayList<>(
+                cropPass1ToRoi
+                        ? detectInCropLocked(src, irx1, iry1, irx2, iry2, confThresh, inferMs)
+                        : detectPeopleLocked(src, confThresh, inferMs)
+        );
         Bitmap enh = enhanceLowLight(src);
         try {
             if (people.isEmpty()) {
-                List<Detection> enhPeople = detectPeopleLocked(enh, confThresh, inferMs);
+                List<Detection> enhPeople = cropPass1ToRoi
+                        ? detectInCropLocked(enh, irx1, iry1, irx2, iry2, confThresh, inferMs)
+                        : detectPeopleLocked(enh, confThresh, inferMs);
                 if (!enhPeople.isEmpty()) {
                     people.addAll(enhPeople);
                 }

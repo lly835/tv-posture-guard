@@ -27,8 +27,8 @@ if [ -z "$BUILD_TOOLS" ] || [ -z "$ANDROID_JAR" ]; then
 fi
 
 ORT_JAR="$APP_DIR/libs/onnxruntime-android.jar"
-if [ ! -f "$ORT_JAR" ] || [ ! -f "$APP_DIR/assets/yolov8n-pose.onnx" ]; then
-  echo "ERROR: Missing ONNX Runtime Android JAR or yolov8n-pose.onnx." >&2
+if [ ! -f "$ORT_JAR" ] || [ ! -f "$APP_DIR/assets/yolo11n-pose.onnx" ]; then
+  echo "ERROR: Missing ONNX Runtime Android JAR or yolo11n-pose.onnx." >&2
   echo "Run ./scripts/fetch_deps.sh first (see docs/INSTALLATION.md)." >&2
   exit 1
 fi

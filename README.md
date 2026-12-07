@@ -1,7 +1,7 @@
 # 🪑 TV Posture Guard（电视 AI 坐姿守护）
 
 [![Platform](https://img.shields.io/badge/Platform-Android%20TV%207.0%2B-3DDC84?logo=android&logoColor=white)](docs/HARDWARE_COMPATIBILITY.md)
-[![AI Engine](https://img.shields.io/badge/AI-YOLOv8n--Pose%20ONNX-005CED?logo=onnx&logoColor=white)](docs/ARCHITECTURE.md)
+[![AI Engine](https://img.shields.io/badge/AI-YOLO11n--Pose%20ONNX-005CED?logo=onnx&logoColor=white)](docs/ARCHITECTURE.md)
 [![USB](https://img.shields.io/badge/Camera-Direct%20USB%20Host%20UVC-FF6F00)](docs/ARCHITECTURE.md)
 [![Offline](https://img.shields.io/badge/Privacy-100%25%20Offline%20On--TV-10B981)](#核心特性)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -30,7 +30,7 @@
 
 ## 🚀 核心特性
 
-- **100% 电视本机离线算力**：内置 `ONNX Runtime Android` + `YOLOv8n-Pose (320×320)`，仅占 2 个后台低优先级线程，实测不卡 4K 视频播放，**不依赖任何外部电脑或软路由**，画面绝不离开电视。
+- **100% 电视本机离线算力**：内置 `ONNX Runtime Android` + `YOLO11n-Pose (320×320)`，仅占 2 个后台低优先级线程，实测不卡 4K 视频播放，**不依赖任何外部电脑或软路由**，画面绝不离开电视。
 - **原生 USB Host 直连 UVC 引擎（`libuvcgrab.so`）**：直接通过 Linux `usbdevfs` + Isochronous URB 抓取 MJPEG 帧并自动补全缺失的 DHT 哈夫曼表，**彻底绕过 MediaTek 等电视芯片存在死锁隐患的 `Camera2 / cameraserver`**。
 - **Burst-Grab-Idle 低功耗间歇抓帧**：每次仅拉取 3 帧（约 `0.3s`）随即切换至 `alt=0` 零带宽休眠 `~2.4s`，相比连续 30fps 推流**降低约 85% USB 功耗与发热**，杜绝 500mA 电视 USB 口掉电重置（`ENODEV`），并具备 `<3s` 断流自愈。
 - **客厅暗光 & 复杂坐姿专项优化**：
@@ -52,8 +52,8 @@
 | 项目 | 实测配置 / 实测数据 |
 | :--- | :--- |
 | **测试电视机型** | **雷鸟 FFALCON Android 11 智能电视**（MediaTek **MT5879** 芯片平台，ARMv7-a 32 位 `armeabi-v7a` 用户态，支持 STR 快速待机秒开与「小T小T」远场语音） |
-| **测试 USB 摄像头** | 通用免驱 UVC USB 摄像头（`GENERAL - UVC`，VID/PID `0x4A54:0x5231`，`max_power=500mA`，MJPEG `640×360`，约 `45 KB/帧`） |
-| **AI 推理模型** | `YOLOv8n-Pose` ONNX（`320×320` 输入，模型体积约 `12.8 MB`，`intraOpThreads=2`） |
+| **测试 USB 摄像头** | ① **海康威视 DS-E12**（`2MP USB Camera`，`0x2BDF:0x02B2`，95° 广角定焦，强烈推荐）<br>② 通用免驱 UVC USB 摄像头（`GENERAL - UVC`，`0x4A54:0x5231`，`640×360` MJPEG） |
+| **AI 推理模型** | `YOLO11n-Pose` ONNX（`320×320` 输入，约 `11.1 MB`，`1.9 GFLOPs`，`intraOpThreads=2`） |
 | **电视 CPU 推理耗时** | 单通道主推理约 **`345 ms/帧`**（暗光触发放大/90° 横躺回退约 `600~700 ms/帧`） |
 | **整机内存占用** | 实测约 **`57 MB PSS`** |
 | **抓帧频率** | 默认每 **`3 秒`** 抓取并分析 1 帧（可在手机网页 `1.5s ~ 10s` 自由调节） |
@@ -69,7 +69,7 @@
 flowchart LR
     CAM["USB UVC 摄像头\n(640x360 MJPEG)"]
     UVC["libuvcgrab.so + DirectUvcGrabber\nBurst-Grab-Idle 直连抓取\n绕过 Camera2 / cameraserver"]
-    AI["LocalPostureEngine\nTV 本机 ONNX Runtime (2 线程)\nYOLOv8n-Pose + 沙发放大 + 90°横躺 + 近距红线"]
+    AI["LocalPostureEngine\nTV 本机 ONNX Runtime (2 线程)\nYOLO11n-Pose + ROI 放大 + 90°横躺 + 近距红线"]
     SM["防抖状态机\n2s 顶部提醒 -> 5s 黑屏暂停 -> 1.5s 续播"]
     CTL["PostureController\n卡通黑屏遮罩 + AudioFocus + 自动静音兜底"]
     WEB["WebAdminServer (:8899)\n手机扫码看骨骼预览 / 黑屏抓拍 / 调参"]
@@ -90,7 +90,7 @@ flowchart LR
 
 如果你使用 **Claude Code / Cursor / Codex / Antigravity** 等编程 AI Agent，只需在电视开启 ADB 调试，然后把下面这段话直接发给 AI Agent：
 
-> 请帮我把 `https://github.com/lly835/tv-posture-guard` 部署到我家的安卓智能电视上（电视局域网 IP 为 `<替换成你的电视IP>`）。具体步骤：1）先用 `adb connect <电视IP>:5555` 检查连接，读取 `ro.build.version.release` 和 `ro.product.cpu.abi` 确认 Android 版本（需 ≥ 7.0）和 CPU 架构；2）拉取仓库，按电视架构运行 `./scripts/fetch_deps.sh`（若为 `arm64-v8a` 则加 `INCLUDE_ARM64=1`），准备好 `app/assets/yolov8n-pose.onnx`（320×320）；3）运行 `./scripts/build.sh` 编译并用 `./scripts/install.sh <电视IP>` 安装、授予悬浮窗权限并启动主界面（**严禁**开启无障碍服务或加入 `deviceidle` 白名单，保护 STR 秒开）；4）安装后调用 `POST http://<电视IP>:8899/api/posture/benchmark` 压测本机推理耗时，再测一次 3 秒黑屏遮罩并自动恢复，最后 `adb disconnect` 并汇报结果。
+> 请帮我把 `https://github.com/lly835/tv-posture-guard` 部署到我家的安卓智能电视上（电视局域网 IP 为 `<替换成你的电视IP>`）。具体步骤：1）先用 `adb connect <电视IP>:5555` 检查连接，读取 `ro.build.version.release` 和 `ro.product.cpu.abi` 确认 Android 版本（需 ≥ 7.0）和 CPU 架构；2）拉取仓库，按电视架构运行 `./scripts/fetch_deps.sh`（若为 `arm64-v8a` 则加 `INCLUDE_ARM64=1`），准备好 `app/assets/yolo11n-pose.onnx`（320×320）；3）运行 `./scripts/build.sh` 编译并用 `./scripts/install.sh <电视IP>` 安装、授予悬浮窗权限并启动主界面（**严禁**开启无障碍服务或加入 `deviceidle` 白名单，保护 STR 秒开）；4）安装后调用 `POST http://<电视IP>:8899/api/posture/benchmark` 压测本机推理耗时，再测一次 3 秒黑屏遮罩并自动恢复，最后 `adb disconnect` 并汇报结果。
 
 ### 🛠️ 方式 B：手动下载预编译 APK 或源码编译
 
@@ -107,12 +107,12 @@ cd tv-posture-guard
 ./scripts/fetch_deps.sh
 ```
 
-导出或放入 `YOLOv8n-Pose` 320×320 ONNX 模型到 `app/assets/yolov8n-pose.onnx`：
+导出或放入 `YOLO11n-Pose` 320×320 ONNX 模型到 `app/assets/yolo11n-pose.onnx`：
 
 ```bash
-pip install ultralytics onnx onnxsim
-yolo export model=yolov8n-pose.pt format=onnx imgsz=320 opset=12 simplify=True
-mv yolov8n-pose.onnx app/assets/yolov8n-pose.onnx
+pip install ultralytics onnx onnxslim
+yolo export model=yolo11n-pose.pt format=onnx imgsz=320 opset=12 simplify=True
+mv yolo11n-pose.onnx app/assets/yolo11n-pose.onnx
 ```
 
 > 若你的电视是 64 位 Android 用户态（`arm64-v8a`），可运行 `INCLUDE_ARM64=1 ./scripts/fetch_deps.sh`。

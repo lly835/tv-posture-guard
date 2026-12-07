@@ -25,13 +25,13 @@ if [ "${INCLUDE_ARM64:-0}" = "1" ] && [ -d "$TMP_DIR/ort/jni/arm64-v8a" ]; then
   echo "Also copied arm64-v8a ONNX Runtime libs."
 fi
 
-echo "[2/2] Checking YOLOv8n-Pose ONNX model..."
-if [ -f "$APP_DIR/assets/yolov8n-pose.onnx" ]; then
-  echo "Found existing model: $APP_DIR/assets/yolov8n-pose.onnx"
+echo "[2/2] Checking YOLO11n-Pose ONNX model..."
+if [ -f "$APP_DIR/assets/yolo11n-pose.onnx" ]; then
+  echo "Found existing model: $APP_DIR/assets/yolo11n-pose.onnx"
 else
-  echo "Please export yolov8n-pose.onnx (imgsz=320, opset=12, simplify=True) using ultralytics:"
-  echo "  pip install ultralytics onnx onnxsim"
-  echo "  yolo export model=yolov8n-pose.pt format=onnx imgsz=320 opset=12 simplify=True"
-  echo "  mv yolov8n-pose.onnx $APP_DIR/assets/yolov8n-pose.onnx"
+  echo "Please export yolo11n-pose.onnx (imgsz=320, opset=12, simplify=True) using ultralytics:"
+  echo "  pip install ultralytics onnx onnxslim"
+  echo "  yolo export model=yolo11n-pose.pt format=onnx imgsz=320 opset=12 simplify=True"
+  echo "  mv yolo11n-pose.onnx $APP_DIR/assets/yolo11n-pose.onnx"
 fi
 echo "Done."

@@ -32,9 +32,9 @@ jobs:
 
       - name: Create placeholder model for CI compilation check
         run: |
-          if [ ! -f app/assets/yolov8n-pose.onnx ]; then
+          if [ ! -f app/assets/yolo11n-pose.onnx ]; then
             mkdir -p app/assets
-            echo "placeholder-for-ci-compile-check" > app/assets/yolov8n-pose.onnx
+            echo "placeholder-for-ci-compile-check" > app/assets/yolo11n-pose.onnx
           fi
 
       - name: Build native libuvcgrab.so and APK

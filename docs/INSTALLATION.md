@@ -8,7 +8,7 @@
 
 如果你本地使用 **Claude Code / Cursor / Codex / Antigravity** 等编程 AI Agent，只需把电视开好 ADB 调试、查到电视局域网 IP，然后把下面这段话直接发给 AI Agent 即可：
 
-> 请帮我把 `https://github.com/lly835/tv-posture-guard` 部署到我家的安卓智能电视上（电视局域网 IP 为 `<替换成你的电视IP>`）。具体步骤：1）先用 `adb connect <电视IP>:5555` 检查连接，并读取 `ro.build.version.release` 和 `ro.product.cpu.abi` 确认 Android 版本（需 ≥ 7.0）和 CPU 架构（32 位 `armeabi-v7a` 或 64 位 `arm64-v8a`）；2）拉取仓库，按电视架构运行 `./scripts/fetch_deps.sh`（若为 `arm64-v8a` 则加 `INCLUDE_ARM64=1`），并在本地准备好 `app/assets/yolov8n-pose.onnx`（320×320）；3）运行 `./scripts/build.sh` 编译原生 `libuvcgrab.so` 与 APK，再用 `./scripts/install.sh <电视IP>` 安装、授予悬浮窗权限并启动主界面（注意：**严禁**开启无障碍服务或加入 `deviceidle` 电池白名单，避免影响电视 STR 秒开待机）；4）安装完成后帮我调一次 `POST http://<电视IP>:8899/api/posture/benchmark` 测一下电视本机推理耗时，再测试一次 3 秒黑屏遮罩并自动恢复，最后执行 `adb disconnect` 断开连接并告诉我结果和手机扫码管理地址。
+> 请帮我把 `https://github.com/lly835/tv-posture-guard` 部署到我家的安卓智能电视上（电视局域网 IP 为 `<替换成你的电视IP>`）。具体步骤：1）先用 `adb connect <电视IP>:5555` 检查连接，并读取 `ro.build.version.release` 和 `ro.product.cpu.abi` 确认 Android 版本（需 ≥ 7.0）和 CPU 架构（32 位 `armeabi-v7a` 或 64 位 `arm64-v8a`）；2）拉取仓库，按电视架构运行 `./scripts/fetch_deps.sh`（若为 `arm64-v8a` 则加 `INCLUDE_ARM64=1`），并在本地准备好 `app/assets/yolo11n-pose.onnx`（320×320）；3）运行 `./scripts/build.sh` 编译原生 `libuvcgrab.so` 与 APK，再用 `./scripts/install.sh <电视IP>` 安装、授予悬浮窗权限并启动主界面（注意：**严禁**开启无障碍服务或加入 `deviceidle` 电池白名单，避免影响电视 STR 秒开待机）；4）安装完成后帮我调一次 `POST http://<电视IP>:8899/api/posture/benchmark` 测一下电视本机推理耗时，再测试一次 3 秒黑屏遮罩并自动恢复，最后执行 `adb disconnect` 断开连接并告诉我结果和手机扫码管理地址。
 
 ---
 
@@ -77,11 +77,11 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"   # macOS 示例
 INCLUDE_ARM64=1 ./scripts/fetch_deps.sh
 ```
 
-### 2. 导出 YOLOv8n-Pose (320×320) ONNX 模型
+### 2. 导出 YOLO11n-Pose (320×320) ONNX 模型
 ```bash
-pip install ultralytics onnx onnxsim
-yolo export model=yolov8n-pose.pt format=onnx imgsz=320 opset=12 simplify=True
-mv yolov8n-pose.onnx app/assets/yolov8n-pose.onnx
+pip install ultralytics onnx onnxslim
+yolo export model=yolo11n-pose.pt format=onnx imgsz=320 opset=12 simplify=True
+mv yolo11n-pose.onnx app/assets/yolo11n-pose.onnx
 ```
 
 ### 3. 一键编译并安装到电视
